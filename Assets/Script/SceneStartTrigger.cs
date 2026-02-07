@@ -17,6 +17,7 @@ public class SceneStartTrigger : MonoBehaviour
     {
         // Tunggu sebentar (biar scene loading/fade-in selesai dulu)
         yield return new WaitForSeconds(startDelay);
+        AudioManager.Instance.PlayBGM("bgm");
 
         if (!_hasTriggered)
         {

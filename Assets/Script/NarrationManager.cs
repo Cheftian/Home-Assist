@@ -108,6 +108,14 @@ public class NarrationManager : MonoBehaviour
         {
             // Cewe Ngomong: Visual ON, Teks Normal
             if (girlVisual) girlVisual.SetActive(true);
+            // Kita buat array sementara berisi ID suara yang mau diacak
+                string[] girlVoices = { "girl1", "girl2", "girl3", "girl4" };
+                
+                // Panggil AudioManager
+                if (AudioManager.Instance != null)
+                {
+                    AudioManager.Instance.PlayRandomSFXFromList(girlVoices);
+                }
             narrationText.text = line.message;
         }
         else // SpeakerType.AI

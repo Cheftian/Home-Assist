@@ -7,14 +7,16 @@ public class CameraMove : MonoBehaviour
     [Header("Movement Settings")]
     [Tooltip("Kecepatan geser pakai Keyboard")]
     public float keyboardSpeed = 10f;
-    [Tooltip("Kecepatan geser pakai Mouse/Sentuh")]
+    [Tooltip("Kecepatan geser pakai Mouse/Sentuh (Horizontal)")]
     public float dragSpeed = 0.5f;
     [Tooltip("Seberapa mulus pergerakan kamera")]
     public float smoothTime = 0.2f;
 
     [Header("Zoom Settings")]
-    [Tooltip("Seberapa cepat zoom berubah")]
+    [Tooltip("Seberapa cepat zoom berubah pakai Scroll Wheel/Keyboard")]
     public float zoomSpeed = 2f;
+    [Tooltip("Seberapa cepat zoom berubah saat Drag Layar (Vertikal)")]
+    public float zoomDragSpeed = 0.5f; // <-- FITUR BARU
     [Tooltip("Batas Zoom Paling Dekat (Angka Kecil)")]
     public float minZoom = 3f;
     [Tooltip("Batas Zoom Paling Jauh (Angka Besar)")]
@@ -41,6 +43,7 @@ public class CameraMove : MonoBehaviour
     void Update()
     {
         if (NarrationManager.Instance != null && NarrationManager.Instance.IsNarrationActive) return;
+        
         HandleMovementInput();
         HandleZoomInput();
         
@@ -50,50 +53,62 @@ public class CameraMove : MonoBehaviour
 
     void HandleMovementInput()
     {
-        // 1. Input Keyboard Horizontal (A/D atau Panah Kanan/Kiri)
+        // 1. Input Keyboard Horizontal
         float hInput = Input.GetAxis("Horizontal");
         if (Mathf.Abs(hInput) > 0.01f)
         {
             _targetPosition.x += hInput * keyboardSpeed * Time.deltaTime;
         }
 
-        // 2. Input Mouse Drag (Klik Kiri & Geser)
+        // 2. Input Mouse Drag Horizontal
         if (Input.GetMouseButton(0))
         {
-            // Kita pakai tanda minus (-) agar rasanya "menarik" dunia
-            // Semakin jauh zoom, semakin cepat drag-nya (biar imbang)
             float adjustedDragSpeed = dragSpeed * (_cam.orthographicSize / 5f); 
-            float mouseDelta = Input.GetAxis("Mouse X") * adjustedDragSpeed;
+            float mouseDeltaX = Input.GetAxis("Mouse X") * adjustedDragSpeed;
             
-            _targetPosition.x -= mouseDelta;
+            _targetPosition.x -= mouseDeltaX;
         }
 
-        // 3. Batasi Posisi X (Clamp)
+        // --- PERBAIKAN DI SINI ---
+        // Clamp (Pagar) harus ditaruh PALING BAWAH, DI LUAR if manapun.
+        // Supaya berlaku untuk Keyboard DAN Mouse.
         _targetPosition.x = Mathf.Clamp(_targetPosition.x, minX, maxX);
     }
 
     void HandleZoomInput()
     {
-        float scrollInput = 0f;
+        float zoomChange = 0f;
 
-        // 1. Input Scroll Mouse
-        // Scroll Up (Positif) biasanya untuk Zoom In
-        scrollInput += Input.GetAxis("Mouse ScrollWheel") * zoomSpeed;
+        // 1. Input Scroll Mouse (Roda Mouse)
+        zoomChange += Input.GetAxis("Mouse ScrollWheel") * zoomSpeed;
 
         // 2. Input Keyboard Vertikal (Panah Atas/Bawah)
-        // Atas = Zoom In, Bawah = Zoom Out
         if (Input.GetKey(KeyCode.UpArrow))
         {
-            scrollInput += zoomSpeed * Time.deltaTime;
+            zoomChange += zoomSpeed * Time.deltaTime;
         }
         else if (Input.GetKey(KeyCode.DownArrow))
         {
-            scrollInput -= zoomSpeed * Time.deltaTime;
+            zoomChange -= zoomSpeed * Time.deltaTime;
+        }
+
+        // 3. FITUR BARU: Input Mouse Drag Vertikal (Geser Atas/Bawah)
+        if (Input.GetMouseButton(0))
+        {
+            // Mouse Y Positif = Geser ke Atas. Mouse Y Negatif = Geser ke Bawah.
+            // Logika: Geser ke Atas -> Zoom In (Mengecilkan Size)
+            // Geser ke Bawah -> Zoom Out (Membesarkan Size)
+            
+            float mouseDeltaY = Input.GetAxis("Mouse Y");
+            
+            // Kita kalikan positif mouseDeltaY karena logic pengurangan ada di bawah (_targetZoom -= ...)
+            zoomChange += mouseDeltaY * zoomDragSpeed;
         }
 
         // Terapkan ke target zoom
-        // Ingat: Zoom In = Size MENGECIL (-), Zoom Out = Size MEMBESAR (+)
-        _targetZoom -= scrollInput; 
+        // Ingat: Orthographic Size KECIL = Zoom IN, Size BESAR = Zoom OUT
+        // Jadi kalau zoomChange positif (Scroll Up / Drag Up), kita KURANGI size-nya.
+        _targetZoom -= zoomChange; 
 
         // Batasi Zoom (Clamp)
         _targetZoom = Mathf.Clamp(_targetZoom, minZoom, maxZoom);

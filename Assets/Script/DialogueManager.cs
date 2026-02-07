@@ -60,6 +60,14 @@ public class DialogueManager : MonoBehaviour
         if (NarrationManager.Instance != null && NarrationManager.Instance.IsNarrationActive) return;
         if (_dialogueDictionary.ContainsKey(id))
         {
+            // Kita buat array sementara berisi ID suara yang mau diacak
+                string[] girlVoices = { "girl1", "girl2", "girl3", "girl4" };
+                
+                // Panggil AudioManager
+                if (AudioManager.Instance != null)
+                {
+                    AudioManager.Instance.PlayRandomSFXFromList(girlVoices);
+                }
             dialogueText.text = _dialogueDictionary[id];
             dialoguePanel.SetActive(true);
             IsDialogueActive = true;
