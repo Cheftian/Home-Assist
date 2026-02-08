@@ -40,6 +40,7 @@ public class NarrationManager : MonoBehaviour
     private Queue<DialogueLine> _linesQueue;
     public bool IsNarrationActive { get; private set; } = false; // Flag Global
 
+    private System.Action _onNarrationFinished;
     void Awake()
     {
         if (Instance == null) Instance = this;
@@ -66,8 +67,9 @@ public class NarrationManager : MonoBehaviour
 
     // --- FUNGSI UTAMA ---
 
-    public void StartNarration(string id)
-    {
+        public void StartNarration(string id, System.Action onFinished = null)
+        {
+        _onNarrationFinished = onFinished;
         NarrationSequence sequence = narrations.Find(n => n.id == id);
 
         if (string.IsNullOrEmpty(sequence.id))
@@ -126,11 +128,16 @@ public class NarrationManager : MonoBehaviour
         }
     }
 
-    public void EndNarration()
+public void EndNarration()
     {
-        IsNarrationActive = false; // Game boleh jalan lagi
-
+        IsNarrationActive = false;
         if (narrationPanel) narrationPanel.SetActive(false);
         if (girlVisual) girlVisual.SetActive(false);
+
+        if (_onNarrationFinished != null)
+        {
+            _onNarrationFinished.Invoke(); // Jalankan fungsinya
+            _onNarrationFinished = null;   // Kosongkan lagi biar aman
+        }
     }
 }

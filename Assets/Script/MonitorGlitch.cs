@@ -1,5 +1,6 @@
 using UnityEngine;
 using System.Collections;
+using UnityEngine.SceneManagement;
 
 [RequireComponent(typeof(BoxCollider2D))]
 public class MonitorGlitch : MonoBehaviour
@@ -21,6 +22,7 @@ public class MonitorGlitch : MonoBehaviour
 
     void OnMouseDown()
     {
+        if (GameManager.Instance.IsGamePaused || !GameManager.Instance.IsPlaying) return;
         // Cegah interaksi kalau dialog sedang tampil
         if (NarrationManager.Instance != null && NarrationManager.Instance.IsNarrationActive) return;
         if (DialogueManager.Instance != null && DialogueManager.Instance.IsDialogueActive) return;
@@ -73,12 +75,9 @@ public class MonitorGlitch : MonoBehaviour
         // 3. Setelah dialog tertutup... KELUAR!
         Debug.Log("SYSTEM CRASH! QUITTING APPLICATION...");
 
-        // Kode untuk keluar aplikasi (Build Asli)
-        Application.Quit();
+        string currentScene = SceneManager.GetActiveScene().name;
 
-        // Kode untuk keluar dari Play Mode (Unity Editor) - Biar Tian tau ini jalan pas ngetes
-#if UNITY_EDITOR
-        UnityEditor.EditorApplication.isPlaying = false;
-#endif
+        // 2. Muat ulang scene tersebut (Restart)
+        SceneManager.LoadScene(currentScene);
     }
 }

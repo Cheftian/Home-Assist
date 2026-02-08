@@ -2,76 +2,134 @@ using UnityEngine;
 
 public class CameraMove : MonoBehaviour
 {
-    private Camera _cam; // Referensi ke komponen Kamera
+    public static CameraMove Instance;
 
-    [Header("Movement Settings")]
-    [Tooltip("Kecepatan geser pakai Keyboard")]
+    public enum CameraState
+    {
+        Gameplay, // Di Atas (Y = 0)
+        System    // Di Bawah (Y = -15, untuk Menu/Pause)
+    }
+
+    [Header("--- VERTICAL SETTINGS (THE LIFT) ---")]
+    [Tooltip("Posisi Y saat main (Lantai Atas)")]
+    public float gameplayHeight = 0f; 
+    
+    [Tooltip("Posisi Y saat Menu/Pause (Lantai Bawah)")]
+    public float systemHeight = -15f; 
+    
+    [Tooltip("Kecepatan naik/turun lift")]
+    public float verticalSmoothTime = 0.5f;
+
+    [Header("--- GAMEPLAY SETTINGS ---")]
     public float keyboardSpeed = 10f;
-    [Tooltip("Kecepatan geser pakai Mouse/Sentuh (Horizontal)")]
     public float dragSpeed = 0.5f;
-    [Tooltip("Seberapa mulus pergerakan kamera")]
-    public float smoothTime = 0.2f;
-
-    [Header("Zoom Settings")]
-    [Tooltip("Seberapa cepat zoom berubah pakai Scroll Wheel/Keyboard")]
-    public float zoomSpeed = 2f;
-    [Tooltip("Seberapa cepat zoom berubah saat Drag Layar (Vertikal)")]
-    public float zoomDragSpeed = 0.5f; // <-- FITUR BARU
-    [Tooltip("Batas Zoom Paling Dekat (Angka Kecil)")]
-    public float minZoom = 3f;
-    [Tooltip("Batas Zoom Paling Jauh (Angka Besar)")]
-    public float maxZoom = 8f;
-
-    [Header("Boundaries (Batasan Gerak)")]
     public float minX = -10f;
     public float maxX = 10f;
+    
+    // Zoom Settings
+    [Tooltip("Kecepatan zoom pakai Keyboard")]
+    public float zoomSpeed = 2f;
+    [Tooltip("Kecepatan zoom pakai Drag Mouse")]
+    public float zoomDragSpeed = 0.5f;
+    public float minZoom = 3f;
+    public float maxZoom = 8f;
 
-    private Vector3 _currentVelocity; // Untuk smoothing gerak
-    private float _zoomVelocity;      // Untuk smoothing zoom (biar enak)
-    private Vector3 _targetPosition;
+    // --- STATE ---
+    public CameraState currentState = CameraState.System; // Mulai di Bawah (Menu)
+
+    // --- INTERNAL ---
+    private Camera _cam;
+    private Vector3 _targetPosition;     // Target X (Gameplay)
+    private float _targetY;              // Target Y (State)
     private float _targetZoom;
+
+    // Velocity untuk SmoothDamp
+    private Vector3 _moveVelocity; 
+    private float _zoomVelocity;
+
+    void Awake()
+    {
+        if (Instance == null) Instance = this;
+        else Destroy(gameObject);
+
+        _cam = GetComponent<Camera>();
+    }
 
     void Start()
     {
-        _cam = GetComponent<Camera>();
-        
-        // Inisialisasi posisi dan zoom awal sesuai kondisi scene sekarang
+        // Setup Awal
         _targetPosition = transform.position;
         _targetZoom = _cam.orthographicSize;
+
+        // Tentukan posisi awal berdasarkan state
+        if (currentState == CameraState.System)
+        {
+            _targetY = systemHeight;
+            transform.position = new Vector3(transform.position.x, systemHeight, transform.position.z);
+        }
+        else
+        {
+            _targetY = gameplayHeight;
+        }
     }
 
     void Update()
     {
-        if (NarrationManager.Instance != null && NarrationManager.Instance.IsNarrationActive) return;
-        
-        HandleMovementInput();
-        HandleZoomInput();
-        
+        // 1. TENTUKAN TARGET Y BERDASARKAN STATE
+        if (currentState == CameraState.System)
+        {
+            _targetY = systemHeight; // Turun ke bawah
+        }
+        else
+        {
+            _targetY = gameplayHeight; // Naik ke atas
+            
+            // --- SYARAT INPUT (Sudah termasuk fix bug Pause) ---
+            if (NarrationManager.Instance != null && !NarrationManager.Instance.IsNarrationActive
+                && GameManager.Instance != null && !GameManager.Instance.IsGamePaused)
+            {
+                HandleHorizontalInput();
+                HandleZoomInput();
+            }
+        }
+
+        // 2. TERAPKAN PERGERAKAN
         ApplyMovement();
         ApplyZoom();
     }
 
-    void HandleMovementInput()
+    // --- CONTROL FUNTIONS ---
+
+    public void SetStateSystem()
     {
-        // 1. Input Keyboard Horizontal
+        currentState = CameraState.System; 
+    }
+
+    public void SetStateGameplay()
+    {
+        currentState = CameraState.Gameplay; 
+    }
+
+    // --- LOGIC ---
+
+    void HandleHorizontalInput()
+    {
+        // Keyboard (Tetap ada buat debug/PC)
         float hInput = Input.GetAxis("Horizontal");
         if (Mathf.Abs(hInput) > 0.01f)
         {
             _targetPosition.x += hInput * keyboardSpeed * Time.deltaTime;
         }
 
-        // 2. Input Mouse Drag Horizontal
+        // Mouse Drag Horizontal
         if (Input.GetMouseButton(0))
         {
             float adjustedDragSpeed = dragSpeed * (_cam.orthographicSize / 5f); 
             float mouseDeltaX = Input.GetAxis("Mouse X") * adjustedDragSpeed;
-            
             _targetPosition.x -= mouseDeltaX;
         }
 
-        // --- PERBAIKAN DI SINI ---
-        // Clamp (Pagar) harus ditaruh PALING BAWAH, DI LUAR if manapun.
-        // Supaya berlaku untuk Keyboard DAN Mouse.
+        // Clamp X
         _targetPosition.x = Mathf.Clamp(_targetPosition.x, minX, maxX);
     }
 
@@ -79,63 +137,40 @@ public class CameraMove : MonoBehaviour
     {
         float zoomChange = 0f;
 
-        // 1. Input Scroll Mouse (Roda Mouse)
-        zoomChange += Input.GetAxis("Mouse ScrollWheel") * zoomSpeed;
+        // --- HAPUS BAGIAN SCROLL WHEEL DI SINI ---
+        // zoomChange += Input.GetAxis("Mouse ScrollWheel") * zoomSpeed; // <-- Sudah dihapus
 
-        // 2. Input Keyboard Vertikal (Panah Atas/Bawah)
-        if (Input.GetKey(KeyCode.UpArrow))
-        {
-            zoomChange += zoomSpeed * Time.deltaTime;
-        }
-        else if (Input.GetKey(KeyCode.DownArrow))
-        {
-            zoomChange -= zoomSpeed * Time.deltaTime;
-        }
+        // Keyboard (Panah Atas/Bawah) - Tetap disimpan sebagai alternatif
+        if (Input.GetKey(KeyCode.UpArrow)) zoomChange += zoomSpeed * Time.deltaTime;
+        else if (Input.GetKey(KeyCode.DownArrow)) zoomChange -= zoomSpeed * Time.deltaTime;
 
-        // 3. FITUR BARU: Input Mouse Drag Vertikal (Geser Atas/Bawah)
+        // Mouse Drag Vertikal (FITUR UTAMA)
         if (Input.GetMouseButton(0))
         {
-            // Mouse Y Positif = Geser ke Atas. Mouse Y Negatif = Geser ke Bawah.
-            // Logika: Geser ke Atas -> Zoom In (Mengecilkan Size)
-            // Geser ke Bawah -> Zoom Out (Membesarkan Size)
-            
             float mouseDeltaY = Input.GetAxis("Mouse Y");
-            
-            // Kita kalikan positif mouseDeltaY karena logic pengurangan ada di bawah (_targetZoom -= ...)
+            // Geser ke Atas = Zoom In (+), Geser ke Bawah = Zoom Out (-)
+            // (Logikanya nanti dikurang di bawah, jadi positif = zoom in)
             zoomChange += mouseDeltaY * zoomDragSpeed;
         }
 
-        // Terapkan ke target zoom
-        // Ingat: Orthographic Size KECIL = Zoom IN, Size BESAR = Zoom OUT
-        // Jadi kalau zoomChange positif (Scroll Up / Drag Up), kita KURANGI size-nya.
         _targetZoom -= zoomChange; 
-
-        // Batasi Zoom (Clamp)
         _targetZoom = Mathf.Clamp(_targetZoom, minZoom, maxZoom);
     }
 
     void ApplyMovement()
     {
-        // Gerakan Kamera (Smooth)
-        // Kita kunci Y dan Z agar tidak berubah, hanya X yang geser
-        Vector3 targetPos = new Vector3(_targetPosition.x, transform.position.y, transform.position.z);
-        
+        Vector3 finalTarget = new Vector3(_targetPosition.x, _targetY, transform.position.z);
+
         transform.position = Vector3.SmoothDamp(
             transform.position, 
-            targetPos, 
-            ref _currentVelocity, 
-            smoothTime
+            finalTarget, 
+            ref _moveVelocity, 
+            verticalSmoothTime 
         );
     }
 
     void ApplyZoom()
     {
-        // Zoom Kamera (Smooth)
-        _cam.orthographicSize = Mathf.SmoothDamp(
-            _cam.orthographicSize, 
-            _targetZoom, 
-            ref _zoomVelocity, 
-            smoothTime
-        );
+        _cam.orthographicSize = Mathf.SmoothDamp(_cam.orthographicSize, _targetZoom, ref _zoomVelocity, 0.2f);
     }
 }

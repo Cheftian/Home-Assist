@@ -19,6 +19,7 @@ public class ClockTrigger : MonoBehaviour
 
     void OnMouseDown()
     {
+        if (GameManager.Instance.IsGamePaused || !GameManager.Instance.IsPlaying) return;
         // Cegah spam klik saat sedang berdering
         if (_isRinging || (DialogueManager.Instance != null && DialogueManager.Instance.IsDialogueActive)) return;
 

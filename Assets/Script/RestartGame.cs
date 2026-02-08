@@ -6,6 +6,10 @@ public class RestartGame : MonoBehaviour
 {
     void OnMouseDown()
     {
+        if (GameManager.Instance.IsGamePaused || !GameManager.Instance.IsPlaying) return;
+        // PENTING: Cek jika dialog sedang aktif (Biar gak tabrakan)
+        if (NarrationManager.Instance != null && NarrationManager.Instance.IsNarrationActive) return;
+        if (DialogueManager.Instance != null && DialogueManager.Instance.IsDialogueActive) return;
         // 1. Ambil nama scene yang sedang aktif saat ini
         string currentScene = SceneManager.GetActiveScene().name;
 

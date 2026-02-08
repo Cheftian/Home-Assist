@@ -1,22 +1,15 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class VacuumEndingTrigger : MonoBehaviour
 {
     [Header("--- 1. REFERENCES ---")]
-    [Tooltip("Objek Vakum (Logic Posisi)")]
     public Transform vacuumTransform; 
-    
-    [Tooltip("Script Visual Vakum (Cek Fase)")]
     public VacuumVisuals vacuumVisuals;
-
-    [Tooltip("Script Gerak Vakum (Untuk dimatikan saat ending)")]
     public VacuumPosition vacuumMovementScript;
 
     [Header("--- 2. CONDITIONS ---")]
-    [Tooltip("Titik Meja Coder (Biasanya Point Leaf 1)")]
     public Transform coderDeskPoint; 
-
-    [Tooltip("Jarak toleransi")]
     public float detectRange = 0.5f;
 
     [Header("--- 3. ENDING SETTINGS ---")]
@@ -28,12 +21,10 @@ public class VacuumEndingTrigger : MonoBehaviour
     {
         if (_hasTriggered) return;
 
-        // 1. Cek Jarak ke Meja
         float dist = Vector3.Distance(vacuumTransform.position, coderDeskPoint.position);
 
         if (dist <= detectRange)
         {
-            // 2. Cek Fase Vakum (Harus Fase 5 / Monster)
             if (vacuumVisuals != null && vacuumVisuals.GetCurrentPhase() == 5)
             {
                 TriggerEnding();
@@ -46,20 +37,30 @@ public class VacuumEndingTrigger : MonoBehaviour
         _hasTriggered = true;
         Debug.Log("ENDING TRIGGERED: Vacuum Delivered the Drink!");
 
-        // A. Hentikan Gerakan Vakum (Supaya gak jalan-jalan pas lagi ngobrol)
+        // A. Matikan Gerakan Vakum
         if (vacuumMovementScript != null)
         {
             vacuumMovementScript.enabled = false;
         }
 
-        // B. Putar Narasi Ending
+        // B. Putar Narasi & TITIPKAN FUNGSI RESTART
         if (NarrationManager.Instance != null)
         {
-            NarrationManager.Instance.StartNarration(endingNarrationID);
+            // Parameter kedua adalah fungsi yang akan dijalankan SETELAH narasi selesai
+            NarrationManager.Instance.StartNarration(endingNarrationID, RestartScene);
         }
+        else
+        {
+            // Fallback kalau gak ada narration manager, langsung restart aja
+            RestartScene();
+        }
+    }
 
-        // C. (Opsional) Matikan sistem game lain atau panggil Scene Credits setelah narasi selesai
-        // Bisa dilakukan dengan menambahkan event listener di NarrationManager, 
-        // tapi untuk sekarang biarkan narasi menutup permainan.
+    // Fungsi ini baru akan dipanggil saat pemain selesai baca narasi
+    void RestartScene()
+    {
+        Debug.Log("Narasi Selesai. Restarting Game...");
+        string currentScene = SceneManager.GetActiveScene().name;
+        SceneManager.LoadScene(currentScene);
     }
 }

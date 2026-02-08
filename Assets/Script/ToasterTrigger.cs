@@ -35,6 +35,9 @@ public class ToasterTrigger : MonoBehaviour
 
     void OnMouseDown()
     {
+        if (GameManager.Instance.IsGamePaused || !GameManager.Instance.IsPlaying) return;
+        // PENTING: Cek jika dialog sedang aktif (Biar gak tabrakan)
+        if (NarrationManager.Instance != null && NarrationManager.Instance.IsNarrationActive) return;
         if (DialogueManager.Instance != null && DialogueManager.Instance.IsDialogueActive) return;
         
         if (_isDone) return; // Kalau sudah matang, tidak bisa diganggu

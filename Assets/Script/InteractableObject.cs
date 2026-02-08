@@ -34,6 +34,7 @@ public class InteractableObject : MonoBehaviour
 
     void OnMouseDown()
     {
+        if (GameManager.Instance.IsGamePaused || !GameManager.Instance.IsPlaying) return;
         if (NarrationManager.Instance != null && NarrationManager.Instance.IsNarrationActive) return;
         if (DialogueManager.Instance != null && DialogueManager.Instance.IsDialogueActive) return;
         Interact();

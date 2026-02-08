@@ -4,33 +4,44 @@ using System.Collections;
 public class SceneStartTrigger : MonoBehaviour
 {
     [Header("Settings")]
-    [Tooltip("ID Narasi yang ingin dijalankan saat scene mulai")]
-    public string narrationID = "prologue"; 
+    [Tooltip("ID Narasi Prologue")]
+    public string narrationID = "prologue_main"; 
 
-    [Tooltip("Berapa detik jeda sebelum narasi muncul? (Biar gak kaget)")]
-    public float startDelay = 1.0f;
+    [Tooltip("Jeda waktu menunggu kamera naik ke atas (sesuaikan dengan speed kamera)")]
+    public float cameraLiftDelay = 2.0f; // Biasanya 1.5 - 2 detik cukup
 
-    // Supaya trigger ini cuma jalan sekali
+    // Flag supaya prologue cuma muncul sekali seumur hidup (per sesi main)
     private bool _hasTriggered = false;
 
-    IEnumerator Start()
+    // HAPUS fungsi Start() bawaan Unity
+    // GANTI dengan fungsi public ini:
+    public void BeginPrologue()
     {
-        // Tunggu sebentar (biar scene loading/fade-in selesai dulu)
-        yield return new WaitForSeconds(startDelay);
-        AudioManager.Instance.PlayBGM("bgm");
-
+        // Hanya jalankan jika belum pernah ditrigger
         if (!_hasTriggered)
         {
-            // Panggil Narasi Prologue
-            if (NarrationManager.Instance != null)
-            {
-                NarrationManager.Instance.StartNarration(narrationID);
-                _hasTriggered = true;
-            }
-            else
-            {
-                Debug.LogWarning("NarrationManager belum siap/tidak ditemukan!");
-            }
+            StartCoroutine(WaitCameraAndPlay());
+        }
+    }
+
+    IEnumerator WaitCameraAndPlay()
+    {
+        // 1. Tunggu Kamera Naik (Lift Effect)
+        yield return new WaitForSeconds(cameraLiftDelay);
+
+        // 2. Mainkan BGM Gameplay (kalau belum nyala di GameManager)
+        if (AudioManager.Instance != null) 
+            AudioManager.Instance.PlayBGM("bgm_gameplay");
+
+        // 3. Panggil Narasi
+        if (NarrationManager.Instance != null)
+        {
+            NarrationManager.Instance.StartNarration(narrationID);
+            _hasTriggered = true; // Kunci biar gak muncul lagi kalau balik ke menu
+        }
+        else
+        {
+            Debug.LogWarning("NarrationManager belum siap!");
         }
     }
 }

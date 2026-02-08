@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class VacuumFinalTrigger : MonoBehaviour
 {
@@ -66,7 +67,5 @@ public class VacuumFinalTrigger : MonoBehaviour
             DialogueManager.Instance.ShowDialogue(finalDialogueID);
         }
 
-        // C. Opsional: Matikan objek pemicu setelah kejadian (biar gak nyala terus)
-        // triggerObject.SetActive(false);
     }
 }
